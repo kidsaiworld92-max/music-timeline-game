@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Music Timeline Challenge</title><style>
+:root{--bg:#101326;--card:#1d2340;--ink:#fff;--muted:#c7cbe0;--hot:#ffcf5a;--pink:#ff6f91}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#30365e,#101326 60%);color:var(--ink);font:17px system-ui,sans-serif;display:grid;place-items:center;padding:20px}
+main{width:min(620px,100%);background:var(--card);border:1px solid #41496f;border-radius:26px;padding:clamp(22px,5vw,40px);box-shadow:0 18px 60px #0007;text-align:center}
+.kicker{color:var(--hot);font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:13px}
+h1{font-size:clamp(30px,7vw,48px);line-height:1.05;margin:12px 0}p{color:var(--muted);line-height:1.5}
+.tag{display:inline-block;background:#343c63;border-radius:999px;padding:8px 14px;color:var(--hot);font-weight:800;margin:8px}
+button{border:0;border-radius:15px;padding:16px 22px;font-size:17px;font-weight:800;background:var(--hot);color:#211b0c;cursor:pointer;width:100%;margin-top:14px}
+button:disabled{opacity:.45;cursor:not-allowed}.secondary{background:#ff6f91;color:#260d17}
+#status{min-height:28px;margin-top:14px;color:var(--muted)}.hidden{display:none}.choices{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.choice{background:#343c63;color:white}.small{font-size:13px}.song{font-size:22px;font-weight:800;margin:18px 0 4px}
+</style></head><body><main>
+<div class="kicker">🎶 The Music Timeline Challenge</div>
+<h1 id="heading">Your challenge is ready!</h1>
+<div id="content"><p>Loading your song…</p></div>
+<div id="status" role="status"></div>
+</main>
+<script>
+(async()=>{
+ const id=new URLSearchParams(location.search).get('id');
+ const content=document.getElementById('content'), heading=document.getElementById('heading'), status=document.getElementById('status');
+ if(!id || !/^\\d{2}$/.test(id)){heading.textContent='Scan your game QR code';content.innerHTML='<p>This page needs a valid game code.</p>';return;}
+ let games; try{games=await (await fetch('games.json')).json()}catch(e){heading.textContent='Game setup needed';content.innerHTML='<p>Could not load the game list. Please check the website files.</p>';return;}
+ const game=games.find(g=>g.id===id);
+ if(!game){heading.textContent='Code not found';content.innerHTML='<p>Please ask the host for another QR code.</p>';return;}
+ const audio=new Audio('audio/'+game.audio); audio.preload='auto';
+ const song=document.createElement('div');song.className='song';song.textContent=game.title;content.replaceChildren(song);
+ const tag=document.createElement('div');tag.className='tag';tag.textContent=game.challenge==='year'?'GUESS THE YEAR':'FINISH THE LYRICS';content.append(tag);
+ const play=document.createElement('button');play.textContent='PLAY SONG';content.append(play);
+ const stopAt=(seconds)=>new Promise(resolve=>{let done=false;const finish=()=>{if(done)return;done=true;audio.pause();audio.currentTime=Math.min(seconds,audio.duration||seconds);resolve();};const timer=setTimeout(finish,seconds*1000);audio.addEventListener('timeupdate',function check(){if(audio.currentTime>=seconds){clearTimeout(timer);audio.removeEventListener('timeupdate',check);finish();}});audio.addEventListener('ended',()=>{clearTimeout(timer);if(!done){done=true;resolve();}},{once:true});});
+ play.onclick=async()=>{
+  play.disabled=true;status.textContent='Get ready…';
+  try{
+   if(game.challenge==='lyrics'){
+    audio.currentTime=0;await audio.play();await stopAt(7);
+    status.textContent='Your turn! Try to finish the lyrics.';
+    const rest=document.createElement('button');rest.className='secondary';rest.textContent='HEAR THE REST';
+    rest.onclick=async()=>{rest.disabled=true;status.textContent='Playing the next 10 seconds…';try{audio.currentTime=7;await audio.play();await stopAt(17);status.textContent='Time is up!';}catch(e){status.textContent='Audio could not play. Check the MP3 file.';}};
+    content.append(rest);
+   }else{
+    audio.currentTime=0;await audio.play();status.textContent='Listen to the song. Then draw a year from the jar.';
+    audio.onended=()=>{status.textContent='Song finished! Draw a year and decide: before or after?';};
+    const draw=document.createElement('div');draw.innerHTML='<p>What year did you draw from the jar?</p><input id="drawYear" type="number" inputmode="numeric" min="1900" max="2099" placeholder="Enter sticky-note year" style="width:100%;padding:14px;border-radius:12px;font-size:18px"><div class="choices"><button class="choice" id="before">BEFORE</button><button class="choice" id="after">AFTER</button></div><p id="result"></p>';
+    content.append(draw);
+    const check=(guess)=>{const y=Number(document.getElementById('drawYear').value),r=document.getElementById('result');if(!y){r.textContent='Enter the year from your sticky note first.';return;}const correct=game.year<y?'before':game.year>y?'after':'same year';r.textContent=correct==='same year'?'Same year! The song and sticky note match.':(guess===correct?'Correct!':'Not quite!')+' The song was released in '+game.year+'.';};
+    draw.querySelector('#before').onclick=()=>check('before');draw.querySelector('#after').onclick=()=>check('after');
+   }
+  }catch(e){status.textContent='Audio could not play. Check that '+game.audio+' is uploaded in the audio folder.';play.disabled=false;}
+ };
+})();
+</script></body></html>
