@@ -21,7 +21,7 @@ button:disabled{opacity:.45;cursor:not-allowed}.secondary{background:#ff6f91;col
 (async()=>{
  const id=new URLSearchParams(location.search).get('id');
  const content=document.getElementById('content'), heading=document.getElementById('heading'), status=document.getElementById('status');
- if(!id || !/^\\d{2}$/.test(id)){heading.textContent='Scan your game QR code';content.innerHTML='<p>This page needs a valid game code.</p>';return;}
+if(!id || !/^\d{2}$/.test(id)){heading.textContent='Scan your game QR code';content.innerHTML='<p>This page needs a valid game code.</p>';return;}
  let games; try{games=await (await fetch('games.json')).json()}catch(e){heading.textContent='Game setup needed';content.innerHTML='<p>Could not load the game list. Please check the website files.</p>';return;}
  const game=games.find(g=>g.id===id);
  if(!game){heading.textContent='Code not found';content.innerHTML='<p>Please ask the host for another QR code.</p>';return;}
